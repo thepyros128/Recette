@@ -56,6 +56,8 @@ void main() {
       expect(sumQuantities(['500 g', '1 bocal']), '500 g + 1 bocal');
       expect(sumQuantities(['un peu']), 'un peu');
       expect(sumQuantities([]), '');
+      // Nombre énorme tapé par erreur : pas de plantage.
+      expect(sumQuantities(['9' * 30, '1']), contains('e+'));
     });
     test('convertit kg/g et L/cl', () {
       expect(sumQuantities(['500 grammes', '1 kg']), '1,5 kg');

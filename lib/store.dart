@@ -42,7 +42,9 @@ class MealStore extends ChangeNotifier {
         s._fromJson(jsonDecode(raw) as Map<String, dynamic>);
       } catch (_) {
         // Données illisibles : on ne les écrase pas, on les garde de côté.
-        await prefs.setString('${storageKey}_backup', raw);
+        // Clé datée : une 2e erreur n'écrase pas la 1re sauvegarde.
+        await prefs.setString(
+            '${storageKey}_backup_${DateTime.now().millisecondsSinceEpoch}', raw);
       }
     }
     s._weekStart = startOfWeek(today ?? DateTime.now(), mondayFirst: s._mondayFirst);
@@ -365,6 +367,7 @@ Qty? parseQty(String q) {
 }
 
 String _fmt(double v) {
+  if (!v.isFinite || v.abs() >= 1e15) return v.toStringAsExponential(2);
   if (v == v.roundToDouble()) return v.toInt().toString();
   return v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
 }

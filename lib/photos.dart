@@ -18,10 +18,20 @@ Future<String?> pickPhoto(ImageSource source) async {
   return path;
 }
 
-void deletePhoto(String path) {
+/// Supprime une photo de l'app. Par sécurité, seulement un fichier .jpg
+/// directement dans le dossier « photos » de l'app (jamais ailleurs).
+Future<void> deletePhoto(String path) async {
   if (path.isEmpty) return;
   try {
-    File(path).deleteSync();
+    final docs = await getApplicationDocumentsDirectory();
+    final dir = Directory('${docs.path}/photos').absolute.path;
+    final file = File(path).absolute;
+    if (file.parent.path != dir || !file.path.endsWith('.jpg')) return;
+    if (await FileSystemEntity.type(file.path, followLinks: false) !=
+        FileSystemEntityType.file) {
+      return;
+    }
+    await file.delete();
   } catch (_) {}
 }
 
