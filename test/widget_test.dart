@@ -57,6 +57,22 @@ void main() {
       expect(sumQuantities(['un peu']), 'un peu');
       expect(sumQuantities([]), '');
     });
+    test('convertit kg/g et L/cl', () {
+      expect(sumQuantities(['500 grammes', '1 kg']), '1,5 kg');
+      expect(sumQuantities(['50 cl', '250 ml']), '750 ml');
+      expect(sumQuantities(['2 boîtes', '1 boites']), '3 boîtes');
+    });
+    test('ce qu\'on a à la maison suffit ou pas', () {
+      Ingredient home(String q) => Ingredient(name: 'x', qty: q);
+      expect(coverage(['500 g'], null).covered, isFalse);
+      expect(coverage(['500 g'], home('')).covered, isTrue);
+      expect(coverage([], home('1 paquet')).covered, isTrue);
+      expect(coverage(['500 g', '500 g'], home('1 kg')).covered, isTrue);
+      final manque = coverage(['1 kg'], home('300 g'));
+      expect(manque.covered, isFalse);
+      expect(manque.note, 'à la maison : 300 g · il manque 700 g');
+      expect(coverage(['500 g'], home('1 paquet')).covered, isTrue);
+    });
     test('regroupe les ingrédients écrits différemment', () {
       expect(normalize('  Pâtes '), normalize('pates'));
       expect(normalize('Crème  fraîche'), 'creme fraiche');
@@ -87,7 +103,7 @@ void main() {
       final items = s.shoppingFor(s.weekStart);
       ShoppingItem find(String name) =>
           items.firstWhere((i) => i.key == normalize(name));
-      expect(find('Pâtes').quantity, '1000 g');
+      expect(find('Pâtes').quantity, '1 kg');
       expect(find('Pâtes').recipes, ['Pâtes bolognaise ×2']);
       expect(find('Oignon').quantity, '4');
       expect(find('Oignon').recipes, ['Pâtes bolognaise ×2', 'Bœuf bourguignon']);
@@ -127,6 +143,44 @@ void main() {
       expect(s.mealsFor(DateTime(2026, 12, 23), Slot.soir), isEmpty);
       expect(s.shoppingFor(s.weekStart), isEmpty);
     });
+  });
+
+  testWidgets('les ingrédients à la maison sont cochés dans les courses',
+      (tester) async {
+    phoneSize(tester);
+    final store = await restart({});
+    store.addMeal(DateTime.now(), Slot.soir, store.recipes.single); // bolognaise
+    await tester.pumpWidget(MesRepasApp(store: store));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ingrédients'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ingrédients à la maison'), findsOneWidget);
+    final nom = find.byKey(const ValueKey('maison-nom'));
+    final qte = find.byKey(const ValueKey('maison-quantite'));
+    final ok = find.byKey(const ValueKey('maison-valider'));
+    await tester.enterText(nom, 'pates');
+    await tester.enterText(qte, '1 kg');
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+    await tester.enterText(nom, 'Viande hachée');
+    await tester.enterText(qte, '100 g');
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+    await tester.enterText(nom, 'Sel');
+    await tester.tap(ok);
+    await tester.pumpAndSettle();
+    expect(store.pantry.map((i) => i.name), ['pates', 'Sel', 'Viande hachée']);
+
+    await tester.tap(find.text('Courses'));
+    await tester.pumpAndSettle();
+    // 6 ingrédients, dont pâtes (assez) et sel (sans quantité) déjà là.
+    expect(find.text('4 articles à acheter'), findsOneWidget);
+    expect(find.textContaining('il manque 300 g'), findsOneWidget);
+    final pates = tester.widget<CheckboxListTile>(
+        find.byKey(ValueKey('course-${normalize('Pâtes')}')));
+    expect(pates.value, isTrue);
+    expect(pates.onChanged, isNull);
   });
 
   testWidgets('créer une recette, la mettre dans l\'agenda, voir les courses',

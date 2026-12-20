@@ -124,12 +124,14 @@ class _AllList extends StatelessWidget {
         final sub = [
           if (item.quantity.isNotEmpty) item.quantity,
           'pour ${item.recipes.join(', ')}',
+          if (item.homeNote.isNotEmpty) '🏠 ${item.homeNote}',
         ].join(' · ');
         return CheckboxListTile(
           key: ValueKey('course-${item.key}'),
           value: item.checked,
           controlAffinity: ListTileControlAffinity.leading,
-          onChanged: (_) => store.toggleChecked(start, item),
+          // Coché par « Ingrédients à la maison » : on le change dans cet onglet.
+          onChanged: item.atHome ? null : (_) => store.toggleChecked(start, item),
           title: AutoDirText(item.name, style: _checkedStyle(context, item.checked)),
           subtitle: Text(sub),
         );
@@ -149,6 +151,8 @@ class _ByDayList extends StatelessWidget {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    final byKey = {for (final i in store.shoppingFor(start)) i.key: i};
+    bool done(Ingredient ing) => byKey[normalize(ing.name)]?.checked ?? false;
     final children = <Widget>[];
     for (final day in weekDays(start)) {
       final meals = [
@@ -165,7 +169,7 @@ class _ByDayList extends StatelessWidget {
       for (final (i, (slot, r)) in meals.indexed) {
         final total = r.ingredients.length;
         final left =
-            r.ingredients.where((ing) => !store.isChecked(start, ing.name)).length;
+            r.ingredients.where((ing) => !done(ing)).length;
         children.add(Card(
           key: ValueKey('repas-${dayKey(day)}-${slot.name}-$i'),
           margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
@@ -184,15 +188,25 @@ class _ByDayList extends StatelessWidget {
                     : '${slot.label} · $left/$total à acheter'),
             children: [
               for (final ing in r.ingredients)
-                CheckboxListTile(
-                  dense: true,
-                  value: store.isChecked(start, ing.name),
-                  controlAffinity: ListTileControlAffinity.leading,
-                  onChanged: (_) => store.toggleIngredient(start, ing.name),
-                  title: AutoDirText(ing.name,
-                      style: _checkedStyle(context, store.isChecked(start, ing.name))),
-                  subtitle: ing.qty.isEmpty ? null : Text(ing.qty),
-                ),
+                Builder(builder: (context) {
+                  final item = byKey[normalize(ing.name)];
+                  final atHome = item?.atHome ?? false;
+                  final sub = [
+                    if (ing.qty.isNotEmpty) ing.qty,
+                    if (item != null && item.homeNote.isNotEmpty) '🏠 ${item.homeNote}',
+                  ].join(' · ');
+                  return CheckboxListTile(
+                    dense: true,
+                    value: done(ing),
+                    controlAffinity: ListTileControlAffinity.leading,
+                    onChanged: atHome
+                        ? null
+                        : (_) => store.toggleIngredient(start, ing.name),
+                    title: AutoDirText(ing.name,
+                        style: _checkedStyle(context, done(ing))),
+                    subtitle: sub.isEmpty ? null : Text(sub),
+                  );
+                }),
             ],
           ),
         ));

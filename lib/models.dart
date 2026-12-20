@@ -61,6 +61,8 @@ class ShoppingItem {
     required this.quantity,
     required this.recipes,
     required this.checked,
+    this.atHome = false,
+    this.homeNote = '',
   });
 
   /// Clé normalisée (minuscules, sans accents) utilisée pour regrouper.
@@ -72,5 +74,13 @@ class ShoppingItem {
 
   /// Recettes concernées, avec « ×2 » si prévues plusieurs fois.
   final List<String> recipes;
+
+  /// Coché (acheté / déjà là) — vrai aussi quand c'est couvert par « Mes ingrédients ».
   final bool checked;
+
+  /// Assez à la maison d'après l'onglet Ingrédients (coché automatiquement).
+  final bool atHome;
+
+  /// « à la maison : 300 g · il manque 700 g », ou vide.
+  final String homeNote;
 }

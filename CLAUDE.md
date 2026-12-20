@@ -1,8 +1,9 @@
 # Mes repas — notes pour Claude
 
 App Flutter hors ligne, sans Firebase ni compte, indépendante des autres apps de Sam.
-Trois onglets : Agenda (matin / midi / soir par jour), Recettes (ingrédients +
-préparation), Courses (ingrédients de tous les repas de la semaine, regroupés).
+Quatre onglets : Agenda (matin / midi / soir par jour), Recettes (ingrédients +
+préparation), Ingrédients (stock à la maison, champ `pantry`), Courses (ingrédients
+de la semaine ; ce qui est couvert par le stock est coché tout seul).
 
 Données : un JSON dans SharedPreferences (clé `mes_repas_data_v1`, champ `format: 1`).
 Ne jamais changer cette clé ni le format sans migration (sinon Sam perd ses recettes).

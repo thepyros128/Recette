@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../store.dart';
 import '../version.dart';
 import 'agenda_screen.dart';
+import 'pantry_screen.dart';
 import 'recipe_edit_screen.dart';
 import 'recipes_screen.dart';
 import 'shopping_screen.dart';
@@ -19,7 +20,12 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int _tab = 0;
 
-  static const _titles = ['Agenda des repas', 'Mes recettes', 'Courses'];
+  static const _titles = [
+    'Agenda des repas',
+    'Mes recettes',
+    'Ingrédients à la maison',
+    'Courses',
+  ];
 
   void _showVersion() {
     showDialog<void>(
@@ -77,6 +83,7 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           AgendaScreen(store: store),
           RecipesScreen(store: store),
+          PantryScreen(store: store),
           ShoppingScreen(store: store),
         ],
       ),
@@ -103,6 +110,10 @@ class _HomeScreenState extends State<HomeScreen> {
               icon: Icon(Icons.menu_book_outlined),
               selectedIcon: Icon(Icons.menu_book),
               label: 'Recettes'),
+          NavigationDestination(
+              icon: Icon(Icons.kitchen_outlined),
+              selectedIcon: Icon(Icons.kitchen),
+              label: 'Ingrédients'),
           NavigationDestination(
               icon: Icon(Icons.shopping_cart_outlined),
               selectedIcon: Icon(Icons.shopping_cart),

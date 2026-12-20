@@ -81,6 +81,10 @@ class MealStore extends ChangeNotifier {
       ..addAll(List<String>.from((j['checked'] as List?) ?? []));
     _mondayFirst = (j['mondayFirst'] as bool?) ?? false;
     _shoppingByDay = (j['shoppingByDay'] as bool?) ?? false;
+    pantry
+      ..clear()
+      ..addAll(((j['pantry'] as List?) ?? [])
+          .map((e) => Ingredient.fromJson(Map<String, dynamic>.from(e as Map))));
   }
 
   Map<String, dynamic> toJson() => {
@@ -90,6 +94,7 @@ class MealStore extends ChangeNotifier {
         'checked': _checked.toList(),
         'mondayFirst': _mondayFirst,
         'shoppingByDay': _shoppingByDay,
+        'pantry': pantry.map((i) => i.toJson()).toList(),
       };
 
   Future<void> _save() => _prefs.setString(storageKey, jsonEncode(toJson()));
@@ -187,6 +192,50 @@ class MealStore extends ChangeNotifier {
     _changed();
   }
 
+  // ---------- Ingrédients à la maison ----------
+
+  /// Ce que Sam a déjà chez lui (nom + quantité facultative), trié par nom.
+  final List<Ingredient> pantry = [];
+
+  Ingredient? pantryFor(String name) {
+    final key = normalize(name);
+    for (final i in pantry) {
+      if (normalize(i.name) == key) return i;
+    }
+    return null;
+  }
+
+  void _sortPantry() =>
+      pantry.sort((a, b) => normalize(a.name).compareTo(normalize(b.name)));
+
+  /// Ajoute un ingrédient ; s'il existe déjà (même nom), met à jour sa quantité.
+  void setPantry(Ingredient ing, {Ingredient? replacing}) {
+    if (replacing != null) pantry.remove(replacing);
+    final existing = pantryFor(ing.name);
+    if (existing != null) pantry.remove(existing);
+    pantry.add(Ingredient(name: ing.name.trim(), qty: ing.qty.trim()));
+    _sortPantry();
+    _changed();
+  }
+
+  void removePantry(Ingredient ing) {
+    pantry.remove(ing);
+    _changed();
+  }
+
+  /// Noms de tous les ingrédients des recettes (pour proposer les mêmes mots).
+  List<String> get knownIngredientNames {
+    final seen = <String, String>{};
+    for (final r in recipes) {
+      for (final i in r.ingredients) {
+        seen.putIfAbsent(normalize(i.name), () => i.name.trim());
+      }
+    }
+    final list = seen.values.toList()
+      ..sort((a, b) => normalize(a).compareTo(normalize(b)));
+    return list;
+  }
+
   // ---------- Courses ----------
 
   String _checkKey(DateTime start, String itemKey) => '${dayKey(start)}|$itemKey';
@@ -217,19 +266,23 @@ class MealStore extends ChangeNotifier {
       }
     }
 
-    final items = [
-      for (final key in order)
-        ShoppingItem(
-          key: key,
-          name: names[key]!,
-          quantity: sumQuantities(qtys[key]!),
-          recipes: [
-            for (final e in counts[key]!.entries)
-              e.value > 1 ? '${e.key} ×${e.value}' : e.key,
-          ],
-          checked: _checked.contains(_checkKey(start, key)),
-        ),
-    ];
+    final items = <ShoppingItem>[];
+    for (final key in order) {
+      final home = pantryFor(key);
+      final cover = coverage(qtys[key]!, home);
+      items.add(ShoppingItem(
+        key: key,
+        name: names[key]!,
+        quantity: sumQuantities(qtys[key]!),
+        recipes: [
+          for (final e in counts[key]!.entries)
+            e.value > 1 ? '${e.key} ×${e.value}' : e.key,
+        ],
+        atHome: cover.covered,
+        homeNote: cover.note,
+        checked: cover.covered || _checked.contains(_checkKey(start, key)),
+      ));
+    }
     // À acheter d'abord, puis ordre alphabétique.
     items.sort((a, b) {
       if (a.checked != b.checked) return a.checked ? 1 : -1;
@@ -284,34 +337,96 @@ String normalize(String s) {
 
 final _qtyRe = RegExp(r'^(\d+(?:[.,]\d+)?)\s*(.*)$');
 
-/// Additionne les quantités de même unité (« 500 g » + « 200 g » = « 700 g »),
+/// Une quantité ramenée à une unité de base (g, ml, ou l'unité écrite).
+typedef Qty = ({double value, String unit, String display});
+
+/// « 1,5 kg » → 1500 g ; « 50 cl » → 500 ml ; « 2 boîtes » → 2 « boites ».
+Qty? parseQty(String q) {
+  final m = _qtyRe.firstMatch(q.trim());
+  if (m == null) return null;
+  final v = double.parse(m.group(1)!.replaceAll(',', '.'));
+  final unitText = m.group(2)!.trim();
+  final u = normalize(unitText).replaceAll('.', '');
+  switch (u) {
+    case 'g' || 'gr' || 'gramme' || 'grammes':
+      return (value: v, unit: 'g', display: unitText);
+    case 'kg' || 'kilo' || 'kilos' || 'kilogramme' || 'kilogrammes':
+      return (value: v * 1000, unit: 'g', display: unitText);
+    case 'ml' || 'millilitre' || 'millilitres':
+      return (value: v, unit: 'ml', display: unitText);
+    case 'cl' || 'centilitre' || 'centilitres':
+      return (value: v * 10, unit: 'ml', display: unitText);
+    case 'l' || 'litre' || 'litres':
+      return (value: v * 1000, unit: 'ml', display: unitText);
+    default:
+      return (value: v, unit: u, display: unitText);
+  }
+}
+
+String _fmt(double v) {
+  if (v == v.roundToDouble()) return v.toInt().toString();
+  return v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
+}
+
+String _fmtQty(double v, String unit, String display) {
+  if (unit == 'g') return v >= 1000 ? '${_fmt(v / 1000)} kg' : '${_fmt(v)} g';
+  if (unit == 'ml') return v >= 1000 ? '${_fmt(v / 1000)} L' : '${_fmt(v)} ml';
+  return display.isEmpty ? _fmt(v) : '${_fmt(v)} $display';
+}
+
+/// Total par unité : null si les quantités ne sont pas additionnables
+/// (unités différentes ou texte libre comme « un peu »).
+({double value, String unit})? totalQty(List<String> qtys) {
+  double sum = 0;
+  String? unit;
+  for (final q in qtys) {
+    final p = parseQty(q);
+    if (p == null || (unit != null && p.unit != unit)) return null;
+    unit = p.unit;
+    sum += p.value;
+  }
+  return unit == null ? null : (value: sum, unit: unit);
+}
+
+/// Additionne les quantités de même unité (« 500 g » + « 1 kg » = « 1,5 kg »),
 /// sinon les met bout à bout (« 500 g + 1 bocal »).
 String sumQuantities(List<String> qtys) {
   if (qtys.isEmpty) return '';
   final totals = <String, double>{};
-  final units = <String, String>{};
+  final displays = <String, String>{};
   final others = <String>[];
   for (final q in qtys) {
-    final m = _qtyRe.firstMatch(q.trim());
-    if (m == null) {
+    final p = parseQty(q);
+    if (p == null) {
       others.add(q.trim());
       continue;
     }
-    final value = double.parse(m.group(1)!.replaceAll(',', '.'));
-    final unit = m.group(2)!.trim();
-    final key = normalize(unit);
-    totals[key] = (totals[key] ?? 0) + value;
-    units.putIfAbsent(key, () => unit);
+    totals[p.unit] = (totals[p.unit] ?? 0) + p.value;
+    displays.putIfAbsent(p.unit, () => p.display);
   }
-  String fmt(double v) {
-    if (v == v.roundToDouble()) return v.toInt().toString();
-    return v.toStringAsFixed(2).replaceAll(RegExp(r'0+$'), '').replaceAll('.', ',');
-  }
-
-  final parts = [
-    for (final e in totals.entries)
-      units[e.key]!.isEmpty ? fmt(e.value) : '${fmt(e.value)} ${units[e.key]}',
+  return [
+    for (final e in totals.entries) _fmtQty(e.value, e.key, displays[e.key]!),
     ...others,
-  ];
-  return parts.join(' + ');
+  ].join(' + ');
+}
+
+/// Est-ce que ce qu'on a à la maison suffit pour la quantité nécessaire ?
+///
+/// - rien à la maison → à acheter ;
+/// - à la maison sans quantité, ou recette sans quantité → suffisant ;
+/// - quantités comparables → suffisant si assez, sinon « il manque … » ;
+/// - pas comparables (« 1 paquet » vs « 500 g ») → on fait confiance : suffisant.
+({bool covered, String note}) coverage(List<String> needed, Ingredient? home) {
+  if (home == null) return (covered: false, note: '');
+  if (home.qty.trim().isEmpty) return (covered: true, note: 'à la maison');
+  final atHome = 'à la maison : ${home.qty.trim()}';
+  if (needed.isEmpty) return (covered: true, note: atHome);
+  final need = totalQty(needed);
+  final have = parseQty(home.qty);
+  if (need == null || have == null || need.unit != have.unit) {
+    return (covered: true, note: atHome);
+  }
+  if (have.value >= need.value) return (covered: true, note: atHome);
+  final missing = _fmtQty(need.value - have.value, need.unit, have.display);
+  return (covered: false, note: '$atHome · il manque $missing');
 }
