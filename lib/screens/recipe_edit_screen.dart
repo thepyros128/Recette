@@ -55,9 +55,6 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
     super.dispose();
   }
 
-  bool get _inputEmpty =>
-      _ingName.text.trim().isEmpty && _ingQty.text.trim().isEmpty;
-
   /// ✓ : ajoute (ou met à jour) l'ingrédient saisi et prépare le suivant.
   void _accept() {
     final name = _ingName.text.trim();
@@ -267,8 +264,7 @@ class _RecipeEditScreenState extends State<RecipeEditScreen> {
                       tooltip: 'Annuler',
                       color: scheme.error,
                       icon: const Icon(Icons.cancel),
-                      onPressed:
-                          _inputEmpty && _editing == null ? null : _cancel,
+                      onPressed: _cancel,
                     ),
                   ],
                 ),
