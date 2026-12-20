@@ -1,15 +1,22 @@
-/// Un ingrédient d'une recette : nom + quantité libre (« 500 g », « 2 », « un peu »).
+/// Un ingrédient : nom + quantité libre (« 500 g », « 2 », « un peu »),
+/// et une photo facultative (chemin d'un fichier dans le téléphone).
 class Ingredient {
-  Ingredient({required this.name, this.qty = ''});
+  Ingredient({required this.name, this.qty = '', this.photo = ''});
 
   String name;
   String qty;
+  String photo;
 
-  Map<String, dynamic> toJson() => {'name': name, 'qty': qty};
+  Map<String, dynamic> toJson() => {
+        'name': name,
+        'qty': qty,
+        if (photo.isNotEmpty) 'photo': photo,
+      };
 
   factory Ingredient.fromJson(Map<String, dynamic> j) => Ingredient(
         name: (j['name'] as String?) ?? '',
         qty: (j['qty'] as String?) ?? '',
+        photo: (j['photo'] as String?) ?? '',
       );
 }
 

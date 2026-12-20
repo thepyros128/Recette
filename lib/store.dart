@@ -213,7 +213,8 @@ class MealStore extends ChangeNotifier {
     if (replacing != null) pantry.remove(replacing);
     final existing = pantryFor(ing.name);
     if (existing != null) pantry.remove(existing);
-    pantry.add(Ingredient(name: ing.name.trim(), qty: ing.qty.trim()));
+    final photo = ing.photo.isNotEmpty ? ing.photo : (existing?.photo ?? '');
+    pantry.add(Ingredient(name: ing.name.trim(), qty: ing.qty.trim(), photo: photo));
     _sortPantry();
     _changed();
   }

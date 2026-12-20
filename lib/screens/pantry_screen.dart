@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../models.dart';
+import '../photos.dart';
 import '../store.dart';
 import '../widgets/bidi.dart';
 
@@ -23,8 +25,69 @@ class _PantryScreenState extends State<PantryScreen> {
   /// Ingrédient en cours de modification (null = nouvel ingrédient).
   Ingredient? _editing;
 
+  /// Photo de l'ingrédient en cours de saisie (chemin, ou vide).
+  String _photo = '';
+
+  /// Photos prises pendant la saisie mais pas encore validées.
+  final List<String> _pendingPhotos = [];
+
+  Future<void> _choosePhoto() async {
+    final choice = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      builder: (ctx) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera),
+              title: const Text('Prendre une photo'),
+              onTap: () => Navigator.pop(ctx, 'camera'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library),
+              title: const Text('Choisir dans la galerie'),
+              onTap: () => Navigator.pop(ctx, 'galerie'),
+            ),
+            if (_photo.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.hide_image_outlined),
+                title: const Text('Retirer la photo'),
+                onTap: () => Navigator.pop(ctx, 'retirer'),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (choice == null) return;
+    if (choice == 'retirer') {
+      setState(() => _photo = '');
+      return;
+    }
+    try {
+      final path = await pickPhoto(
+          choice == 'camera' ? ImageSource.camera : ImageSource.gallery);
+      if (path == null || !mounted) return;
+      _pendingPhotos.add(path);
+      setState(() => _photo = path);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible d\'ouvrir l\'appareil photo ou la galerie')));
+    }
+  }
+
+  /// Supprime les photos prises mais non gardées.
+  void _cleanPhotos({String keep = ''}) {
+    for (final p in _pendingPhotos) {
+      if (p != keep) deletePhoto(p);
+    }
+    _pendingPhotos.clear();
+  }
+
   @override
   void dispose() {
+    _cleanPhotos();
     _name.dispose();
     _qty.dispose();
     _nameFocus.dispose();
@@ -39,23 +102,39 @@ class _PantryScreenState extends State<PantryScreen> {
       _nameFocus.requestFocus();
       return;
     }
-    widget.store.setPantry(Ingredient(name: name, qty: _qty.text.trim()),
+    final old = _editing?.photo ?? widget.store.pantryFor(name)?.photo ?? '';
+    widget.store.setPantry(
+        Ingredient(name: name, qty: _qty.text.trim(), photo: _photo),
         replacing: _editing);
-    setState(() => _editing = null);
+    final kept = widget.store.pantryFor(name)?.photo ?? '';
+    if (old.isNotEmpty && old != kept) deletePhoto(old);
+    _cleanPhotos(keep: kept);
+    setState(() {
+      _editing = null;
+      _photo = '';
+    });
     _name.clear();
     _qty.clear();
     _nameFocus.requestFocus();
   }
 
   void _cancel() {
-    setState(() => _editing = null);
+    _cleanPhotos();
+    setState(() {
+      _editing = null;
+      _photo = '';
+    });
     _name.clear();
     _qty.clear();
     FocusScope.of(context).unfocus();
   }
 
   void _edit(Ingredient i) {
-    setState(() => _editing = i);
+    _cleanPhotos();
+    setState(() {
+      _editing = i;
+      _photo = i.photo;
+    });
     _name.text = i.name;
     _qty.text = i.qty;
     _nameFocus.requestFocus();
@@ -80,14 +159,28 @@ class _PantryScreenState extends State<PantryScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 6),
-                  child: Text(
-                    _editing == null
-                        ? 'J\'ai à la maison…'
-                        : 'Modifier l\'ingrédient',
-                    style: text.labelLarge?.copyWith(color: scheme.primary),
-                  ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        _editing == null
+                            ? 'J\'ai à la maison…'
+                            : 'Modifier l\'ingrédient',
+                        style: text.labelLarge?.copyWith(color: scheme.primary),
+                      ),
+                    ),
+                    if (photoExists(_photo))
+                      Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 4, top: 4),
+                        child: PhotoThumb(path: _photo, size: 36),
+                      ),
+                    TextButton.icon(
+                      key: const ValueKey('maison-photo'),
+                      onPressed: _choosePhoto,
+                      icon: const Icon(Icons.add_a_photo_outlined),
+                      label: Text(_photo.isEmpty ? 'Photo' : 'Changer'),
+                    ),
+                  ],
                 ),
                 Row(
                   children: [
@@ -205,7 +298,11 @@ class _PantryScreenState extends State<PantryScreen> {
                       return ListTile(
                         key: ValueKey('maison-${normalize(ing.name)}'),
                         selected: identical(_editing, ing),
-                        leading: Icon(Icons.home_outlined, color: scheme.primary),
+                        leading: photoExists(ing.photo)
+                            ? PhotoThumb(path: ing.photo, size: 48, title: ing.name)
+                            : SizedBox(
+                                width: 48,
+                                child: Icon(Icons.home_outlined, color: scheme.primary)),
                         title: AutoDirText(ing.name),
                         subtitle: Text(ing.qty.isEmpty ? 'en stock' : ing.qty),
                         onTap: () => _edit(ing),
@@ -222,6 +319,7 @@ class _PantryScreenState extends State<PantryScreen> {
                               icon: const Icon(Icons.delete_outline),
                               onPressed: () {
                                 if (identical(_editing, ing)) _cancel();
+                                deletePhoto(ing.photo);
                                 store.removePantry(ing);
                               },
                             ),

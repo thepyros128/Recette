@@ -133,6 +133,17 @@ void main() {
       expect(raw['format'], 1);
     });
 
+    test('la photo d\'un ingrédient à la maison est gardée', () async {
+      final s = await restart({});
+      s.setPantry(Ingredient(name: 'Riz', qty: '1 kg', photo: '/photos/riz.jpg'));
+      // Changer la quantité sans nouvelle photo garde l'ancienne.
+      s.setPantry(Ingredient(name: 'riz', qty: '500 g'));
+      await Future<void>.delayed(Duration.zero);
+      final s2 = await restart(await disk());
+      expect(s2.pantry.single.qty, '500 g');
+      expect(s2.pantry.single.photo, '/photos/riz.jpg');
+    });
+
     test('supprimer une recette la retire de l\'agenda', () async {
       final s = await restart({}, today: DateTime(2026, 12, 23));
       final bolo = s.recipes.single;
