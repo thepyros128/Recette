@@ -144,11 +144,24 @@ void main() {
     await tester.tap(find.text('Nouvelle recette'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const ValueKey('nom-recette')), 'Purée');
-    await tester.enterText(find.byKey(const ValueKey('ingredient-0')), 'Pommes de terre');
-    await tester.enterText(find.byKey(const ValueKey('quantite-0')), '1 kg');
-    await tester.tap(find.byKey(const ValueKey('ajouter-ingredient')));
+    final nom = find.byKey(const ValueKey('ingredient-nom'));
+    final qte = find.byKey(const ValueKey('ingredient-quantite'));
+    final valider = find.byKey(const ValueKey('ingredient-valider'));
+    final annuler = find.byKey(const ValueKey('ingredient-annuler'));
+    // ✓ ajoute l'ingrédient
+    await tester.enterText(nom, 'Pommes de terre');
+    await tester.enterText(qte, '1 kg');
+    await tester.tap(valider);
     await tester.pumpAndSettle();
-    await tester.enterText(find.byKey(const ValueKey('ingredient-1')), 'Beurre');
+    expect(find.byKey(const ValueKey('ingredient-ligne-0')), findsOneWidget);
+    // ✕ annule la saisie
+    await tester.enterText(nom, 'Erreur');
+    await tester.tap(annuler);
+    await tester.pumpAndSettle();
+    expect(find.text('Erreur'), findsNothing);
+    expect(find.byKey(const ValueKey('ingredient-ligne-1')), findsNothing);
+    // Écrit sans ✓ : gardé quand même à l'enregistrement
+    await tester.enterText(nom, 'Beurre');
     await tester.tap(find.byKey(const ValueKey('enregistrer')));
     await tester.pumpAndSettle();
     expect(find.text('Purée'), findsOneWidget);
