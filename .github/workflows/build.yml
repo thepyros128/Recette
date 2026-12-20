@@ -1,0 +1,52 @@
+name: Build APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Générer le dossier android
+        run: flutter create --org com.sam --project-name mes_repas --platforms android .
+
+      - name: Adapter android/
+        run: python3 tool/patch_android.py
+
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos
+      - run: flutter test
+
+      # La signature finale se fait hors de GitHub avec la clé de Sam :
+      # on publie l'APK à re-signer et l'outil officiel apksigner du SDK.
+      - name: Compiler l'APK
+        run: |
+          flutter build apk --release
+          cp build/app/outputs/flutter-apk/app-release.apk MesRepas-a-signer.apk
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp "$BT/lib/apksigner.jar" apksigner.jar
+          sha256sum MesRepas-a-signer.apk apksigner.jar | tee sha256.txt
+
+      - name: Publier dans la release latest-apk
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest-apk --yes --cleanup-tag || true
+          gh release create latest-apk MesRepas-a-signer.apk apksigner.jar sha256.txt --title "Mes repas (dernier APK)" --notes "Build ${{ github.sha }}"

@@ -1,0 +1,34 @@
+# Secrets / signature
+*.jks
+*.keystore
+key.properties
+ci/
+.env
+*.env
+local.properties
+google-services.json
+GoogleService-Info.plist
+
+# Flutter / Dart
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.packages
+.pub-cache/
+.pub/
+build/
+pubspec.lock
+
+# Android généré par `flutter create` dans la CI
+android/
+ios/
+web/
+linux/
+macos/
+windows/
+
+# IDE
+.idea/
+.vscode/
+*.iml
+.DS_Store
