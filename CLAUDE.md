@@ -23,3 +23,4 @@ Ne jamais changer cette clé ni le format sans migration (sinon Sam perd ses rec
 - upload-artifact échoue → publier via la release `latest-apk`, télécharger par l'API REST des assets.
 - `tester.pageBack()` ne marche plus (Flutter ≥ 3.47) → fermer l'écran avec `Navigator.pop`.
 - Toujours afficher la version de l'app (menu ⋮ → Version) ; un test vérifie qu'elle correspond à pubspec.yaml.
+- Le lint Android plante avec Java 17 sur image_picker (`List.removeLast`) → la CI compile avec Java 21.
