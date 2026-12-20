@@ -204,6 +204,20 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('1 article à acheter'), findsOneWidget);
 
+    // Vue par jour : jour → recette → ingrédients (dépliés au toucher)
+    await tester.tap(find.text('Par jour'));
+    await tester.pumpAndSettle();
+    expect(find.text(dayTitle(DateTime.now())), findsOneWidget);
+    expect(find.text('Soir · 1/2 à acheter'), findsOneWidget);
+    expect(find.text('Pommes de terre'), findsNothing);
+    await tester.tap(find.text('Purée'));
+    await tester.pumpAndSettle();
+    expect(find.text('Pommes de terre'), findsOneWidget);
+    await tester.tap(find.text('Pommes de terre'));
+    await tester.pumpAndSettle();
+    expect(find.text('Soir · tout est prêt'), findsOneWidget);
+    expect(find.text('Tout est prêt 👍'), findsOneWidget);
+
     // Version visible dans le menu
     await tester.tap(find.byTooltip('Menu'));
     await tester.pumpAndSettle();

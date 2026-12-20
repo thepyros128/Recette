@@ -80,6 +80,7 @@ class MealStore extends ChangeNotifier {
       ..clear()
       ..addAll(List<String>.from((j['checked'] as List?) ?? []));
     _mondayFirst = (j['mondayFirst'] as bool?) ?? false;
+    _shoppingByDay = (j['shoppingByDay'] as bool?) ?? false;
   }
 
   Map<String, dynamic> toJson() => {
@@ -88,6 +89,7 @@ class MealStore extends ChangeNotifier {
         'plan': _plan,
         'checked': _checked.toList(),
         'mondayFirst': _mondayFirst,
+        'shoppingByDay': _shoppingByDay,
       };
 
   Future<void> _save() => _prefs.setString(storageKey, jsonEncode(toJson()));
@@ -236,9 +238,27 @@ class MealStore extends ChangeNotifier {
     return items;
   }
 
-  void toggleChecked(DateTime start, ShoppingItem item) {
-    final k = _checkKey(start, item.key);
+  void toggleChecked(DateTime start, ShoppingItem item) =>
+      toggleIngredient(start, item.name);
+
+  /// Coché = « je l'ai déjà / acheté » ; partagé entre la vue « Tout » et « Par jour ».
+  bool isChecked(DateTime start, String ingredientName) =>
+      _checked.contains(_checkKey(start, normalize(ingredientName)));
+
+  void toggleIngredient(DateTime start, String ingredientName) {
+    final k = _checkKey(start, normalize(ingredientName));
     if (!_checked.remove(k)) _checked.add(k);
+    _changed();
+  }
+
+  bool _shoppingByDay = false;
+
+  /// Liste de courses affichée par jour et par recette (sinon tout regroupé).
+  bool get shoppingByDay => _shoppingByDay;
+
+  void setShoppingByDay(bool value) {
+    if (value == _shoppingByDay) return;
+    _shoppingByDay = value;
     _changed();
   }
 
