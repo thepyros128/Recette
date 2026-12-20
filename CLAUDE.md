@@ -12,7 +12,7 @@ Ne jamais changer cette clé ni le format sans migration (sinon Sam perd ses rec
 - `android/` est généré dans la CI puis adapté par `tool/patch_android.py`.
 - Icône : `python3 tool/make_icon.py icon/res`.
 - Signature : APK compilé par la CI puis re-signé hors GitHub avec la clé release de
-  cette app ; toujours la même clé, sinon la mise à jour sur le téléphone échoue.
+  cette app (mes-repas-release.jks, alias `mesrepas`, gardée par Sam) ; toujours la même clé, sinon la mise à jour sur le téléphone échoue.
 - Incrémenter `version:` dans pubspec.yaml ET `lib/version.dart` à chaque version.
 
 ## Leçons apprises
