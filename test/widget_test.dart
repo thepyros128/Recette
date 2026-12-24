@@ -264,6 +264,8 @@ void main() {
     await tester.pumpAndSettle();
     final today = dayKey(DateTime.now());
     final addBtn = find.byKey(ValueKey('ajouter-$today-soir'));
+    // La liste ne construit que les jours visibles : on descend jusqu'à aujourd'hui.
+    await tester.dragUntilVisible(addBtn, find.byType(ListView).first, const Offset(0, -150));
     await tester.ensureVisible(addBtn);
     await tester.pumpAndSettle();
     await tester.tap(addBtn);
