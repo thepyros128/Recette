@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
+import '../export.dart';
 import '../store.dart';
 import '../version.dart';
 import 'agenda_screen.dart';
@@ -26,6 +28,21 @@ class _HomeScreenState extends State<HomeScreen> {
     'Ingrédients à la maison',
     'Courses',
   ];
+
+  /// Copie toutes les données dans le presse-papiers, pour les reprendre ailleurs.
+  Future<void> _export() async {
+    final e = buildExport(widget.store);
+    final messenger = ScaffoldMessenger.of(context);
+    String msg;
+    try {
+      await Clipboard.setData(ClipboardData(text: e.text));
+      msg = 'Copié ! Ouvre l\'autre application et touche « Coller ».';
+      if (e.skipped > 0) msg += ' (${e.skipped} photo(s) non incluse(s))';
+    } catch (_) {
+      msg = 'La copie a échoué. Rien n\'a été modifié.';
+    }
+    messenger.showSnackBar(SnackBar(content: Text(msg), duration: const Duration(seconds: 6)));
+  }
 
   void _showVersion() {
     showDialog<void>(
@@ -58,12 +75,21 @@ class _HomeScreenState extends State<HomeScreen> {
               onSelected: (v) {
                 if (v == 'lundi') store.setMondayFirst(!store.mondayFirst);
                 if (v == 'version') _showVersion();
+                if (v == 'export') _export();
               },
               itemBuilder: (_) => [
                 CheckedPopupMenuItem(
                   value: 'lundi',
                   checked: store.mondayFirst,
                   child: const Text('Semaine à partir du lundi'),
+                ),
+                const PopupMenuItem(
+                  value: 'export',
+                  child: ListTile(
+                    leading: Icon(Icons.ios_share),
+                    title: Text('Exporter'),
+                    contentPadding: EdgeInsets.zero,
+                  ),
                 ),
                 const PopupMenuItem(
                   value: 'version',

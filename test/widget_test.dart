@@ -3,7 +3,9 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:mes_repas/dates.dart';
+import 'package:mes_repas/export.dart';
 import 'package:mes_repas/main.dart';
 import 'package:mes_repas/models.dart';
 import 'package:mes_repas/store.dart';
@@ -144,6 +146,22 @@ void main() {
       final s2 = await restart(await disk());
       expect(s2.pantry.single.qty, '500 g');
       expect(s2.pantry.single.photo, '/photos/riz.jpg');
+    });
+
+    test('export : toutes les données, avec les photos en petit', () async {
+      SharedPreferences.setMockInitialValues({});
+      final store = await MealStore.load(await SharedPreferences.getInstance());
+      final dir = await Directory.systemTemp.createTemp('export');
+      final photo = File('${dir.path}/1.jpg');
+      photo.writeAsBytesSync(img.encodeJpg(img.Image(width: 1200, height: 900)));
+      store.setPantry(Ingredient(name: 'Riz', qty: '1 kg', photo: photo.path));
+      final e = buildExport(store);
+      final j = jsonDecode(e.text) as Map<String, dynamic>;
+      expect(e.skipped, 0);
+      expect(j['format'], 1);
+      expect(j['recipes'], hasLength(1));
+      expect(img.decodeJpg(base64Decode((j['photos'] as Map)[photo.path] as String))!.width, 320);
+      await dir.delete(recursive: true);
     });
 
     test('supprimer une recette la retire de l\'agenda', () async {
